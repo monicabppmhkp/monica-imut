@@ -3,13 +3,17 @@
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { ReactNode, useState, useEffect } from 'react';
+import PasswordResetBell from '@/components/admin/PasswordResetBell';
+import GuestActivityBell from '@/components/(guest)/GuestActivityBell';
+import ChangePasswordModal from '@/components/ChangePasswordModal';
 
 export default function Layout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
-  
+  const [guestEmail, setGuestEmail] = useState<string | null>(null);
+
   // STATE BARU UNTUK MENAHAN RENDER
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
 
@@ -18,6 +22,9 @@ export default function Layout({ children }: { children: ReactNode }) {
   const [pin, setPin] = useState('');
   const [loginError, setLoginError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+
+  // --- STATE UNTUK POPUP UBAH PASSWORD ---
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
 
   // --- STATE UNTUK POPUP SELAMAT DATANG ---
   const [showWelcome, setShowWelcome] = useState(false);
@@ -30,17 +37,41 @@ export default function Layout({ children }: { children: ReactNode }) {
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [showInstallBtn, setShowInstallBtn] = useState(false);
 
-  // --- CEK STATUS LOGIN ADMIN ---
+  // --- CEK STATUS LOGIN ADMIN & SESI GUEST ---
   const checkAdminStatus = async () => {
     try {
-      // DITAMBAHKAN { cache: 'no-store' } AGAR TIDAK TERSIMPAN DI CACHE NEXT.JS
       const res = await fetch('/api/auth/check', { cache: 'no-store' });
       const data = await res.json();
-      setIsAdmin(data.isAdmin);
-    } catch (error) {
+      setIsAdmin(Boolean(data.isAdmin));
+
+      const detectedEmail =
+        data?.email ||
+        data?.user?.email ||
+        data?.user?.email_dummy ||
+        null;
+
+      if (detectedEmail) {
+        const normalized = String(detectedEmail).trim().toLowerCase();
+        setGuestEmail(normalized);
+        try {
+          localStorage.setItem('monica_guest_email', normalized);
+        } catch {
+          // Abaikan jika storage tidak tersedia
+        }
+      } else {
+        try {
+          const savedEmail = localStorage.getItem('monica_guest_email');
+          if (savedEmail) {
+            setGuestEmail(savedEmail.trim().toLowerCase());
+          }
+        } catch {
+          // Abaikan jika storage tidak tersedia
+        }
+      }
+    } catch {
       setIsAdmin(false);
     } finally {
-      setIsCheckingAuth(false); 
+      setIsCheckingAuth(false);
     }
   };
 
@@ -52,7 +83,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (isAdmin && sessionStorage.getItem('justLoggedIn') === 'true') {
       setShowWelcome(true);
-      sessionStorage.removeItem('justLoggedIn'); 
+      sessionStorage.removeItem('justLoggedIn');
       const timer = setTimeout(() => setShowWelcome(false), 3000);
       return () => clearTimeout(timer);
     }
@@ -69,9 +100,16 @@ export default function Layout({ children }: { children: ReactNode }) {
       const hours = String(now.getHours()).padStart(2, '0');
       const minutes = String(now.getMinutes()).padStart(2, '0');
       const seconds = String(now.getSeconds()).padStart(2, '0');
-      
+
       setCurrentTime(`${hours}:${minutes}:${seconds}`);
-      setCurrentDate(now.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }));
+      setCurrentDate(
+        now.toLocaleDateString('id-ID', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        })
+      );
     };
     updateTime();
     const timer = setInterval(updateTime, 1000);
@@ -81,7 +119,9 @@ export default function Layout({ children }: { children: ReactNode }) {
   // --- LOGIKA PWA ---
   useEffect(() => {
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(err => console.log('SW registration failed:', err));
+      navigator.serviceWorker
+        .register('/sw.js')
+        .catch((err) => console.log('SW registration failed:', err));
     }
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
@@ -94,7 +134,12 @@ export default function Layout({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if ((pathname === '/arsip' || pathname === '/monitoring-dashboard' || pathname === '/admin/admin-monitoring-dashboard') && deferredPrompt) {
+    if (
+      (pathname === '/arsip' ||
+        pathname === '/monitoring-dashboard' ||
+        pathname === '/admin/admin-monitoring-dashboard') &&
+      deferredPrompt
+    ) {
       setShowInstallBtn(true);
     } else {
       setShowInstallBtn(false);
@@ -121,9 +166,9 @@ export default function Layout({ children }: { children: ReactNode }) {
         sessionStorage.clear();
       }
     } catch (error) {
-      console.error("Gagal menghapus sesi:", error);
+      console.error('Gagal menghapus sesi:', error);
     } finally {
-      window.location.href = '/monitoring-dashboard'; 
+      window.location.href = '/monitoring-dashboard';
     }
   };
 
@@ -136,9 +181,9 @@ export default function Layout({ children }: { children: ReactNode }) {
         sessionStorage.clear();
       }
     } catch (error) {
-      console.error("Gagal menghapus sesi Supabase:", error);
+      console.error('Gagal menghapus sesi Supabase:', error);
     } finally {
-      window.location.href = '/login'; 
+      window.location.href = '/login';
     }
   };
 
@@ -160,12 +205,12 @@ export default function Layout({ children }: { children: ReactNode }) {
         setIsLoginModalOpen(false);
         setPin('');
         sessionStorage.setItem('justLoggedIn', 'true');
-        router.push('/admin/admin-monitoring-dashboard'); 
+        router.push('/admin/admin-monitoring-dashboard');
         router.refresh();
       } else {
         setLoginError(data.message || 'PIN Salah!');
       }
-    } catch (err) {
+    } catch {
       setLoginError('Terjadi kesalahan jaringan.');
     } finally {
       setIsLoggingIn(false);
@@ -175,9 +220,13 @@ export default function Layout({ children }: { children: ReactNode }) {
   // ==========================================
   // MENU ITEMS DINAMIS
   // ==========================================
-  const menuItems = isAdmin 
+  const menuItems = isAdmin
     ? [
-        { name: 'Dashboard Monitoring', path: '/admin/admin-monitoring-dashboard', icon: '📈' },
+        {
+          name: 'Dashboard Monitoring',
+          path: '/admin/admin-monitoring-dashboard',
+          icon: '📈',
+        },
         { name: 'Upload Laporan', path: '/admin/upload', icon: '📤' },
         { name: 'Arsip Laporan', path: '/admin/arsip', icon: '📁' },
         { name: 'Monitoring Sertifikasi', path: '/admin/monitoring', icon: '📊' },
@@ -189,7 +238,11 @@ export default function Layout({ children }: { children: ReactNode }) {
         { name: 'Upload Laporan', path: '/upload', icon: '📤' },
         { name: 'Arsip Laporan', path: '/arsip', icon: '📁' },
         { name: 'Monitoring Sertifikasi', path: '/guest-monitoring', icon: '📊' },
-        { name: 'Google Drive', path: 'https://drive.google.com/drive/u/1/folders/18AeC2O2DGvx1zAoiZmHoExFiQsMXoHdv', icon: '☁️' },
+        {
+          name: 'Google Drive',
+          path: 'https://drive.google.com/drive/u/1/folders/18AeC2O2DGvx1zAoiZmHoExFiQsMXoHdv',
+          icon: '☁️',
+        },
       ];
 
   if (isCheckingAuth) {
@@ -205,37 +258,54 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-slate-100 flex font-sans relative overflow-x-hidden">
-      
       {isMobileMenuOpen && (
-        <div className="fixed inset-0 bg-black/50 z-30 md:hidden" onClick={() => setIsMobileMenuOpen(false)}></div>
+        <div
+          className="fixed inset-0 bg-black/50 z-30 md:hidden"
+          onClick={() => setIsMobileMenuOpen(false)}
+        ></div>
       )}
 
       {/* SIDEBAR */}
-      <aside className={`
+      <aside
+        className={`
         fixed inset-y-0 left-0 z-40 w-64 bg-[#2c3e50] text-white flex flex-col shadow-2xl transition-transform duration-300 ease-in-out shrink-0
         ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
         md:relative md:translate-x-0
-      `}>
-        
+      `}
+      >
         <div className="h-56 flex flex-col items-center justify-center border-b border-slate-600/50 bg-[#1a252f] p-3">
           <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-slate-600/50 shadow-lg mb-3 bg-white p-1 flex items-center justify-center">
-            <img src="/logo-monica.png" alt="Logo MONICA IMUT" className="w-full h-full object-contain scale-110 rounded-full" />
+            <img
+              src="/logo-monica.png"
+              alt="Logo MONICA IMUT"
+              className="w-full h-full object-contain scale-110 rounded-full"
+            />
           </div>
-          <h1 className="text-lg font-bold tracking-widest text-slate-100 text-center leading-tight">MONICA IMUT</h1>
-          <p className="text-[9px] text-slate-400 mt-1 uppercase text-center px-2">Monitoring Capaian Sertifikasi Mutu Terpadu</p>
+          <h1 className="text-lg font-bold tracking-widest text-slate-100 text-center leading-tight">
+            MONICA IMUT
+          </h1>
+          <p className="text-[9px] text-slate-400 mt-1 uppercase text-center px-2">
+            Monitoring Capaian Sertifikasi Mutu Terpadu
+          </p>
         </div>
 
         <nav className="flex-1 py-3 overflow-y-auto">
           {menuItems.map((item) => {
             const isActive = !item.path.startsWith('http') && pathname === item.path;
-            
+
             if (item.path.startsWith('http')) {
-               return (
-                <a key={item.name} href={item.path} target="_blank" rel="noopener noreferrer" className={`flex items-center gap-3 px-4 py-3 transition-colors border-l-4 border-transparent text-slate-300 hover:bg-[#34495e] hover:text-white`}>
+              return (
+                <a
+                  key={item.name}
+                  href={item.path}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-3 px-4 py-3 transition-colors border-l-4 border-transparent text-slate-300 hover:bg-[#34495e] hover:text-white"
+                >
                   <span className="text-base">{item.icon}</span>
                   <span className="text-sm">{item.name}</span>
                 </a>
-               )
+              );
             }
 
             return (
@@ -243,7 +313,9 @@ export default function Layout({ children }: { children: ReactNode }) {
                 key={item.path}
                 href={item.path}
                 className={`flex items-center gap-3 px-4 py-3 transition-colors border-l-4 ${
-                  isActive ? 'bg-blue-500 border-white text-white font-semibold' : 'border-transparent text-slate-300 hover:bg-[#34495e] hover:text-white'
+                  isActive
+                    ? 'bg-blue-500 border-white text-white font-semibold'
+                    : 'border-transparent text-slate-300 hover:bg-[#34495e] hover:text-white'
                 }`}
               >
                 <span className="text-base">{item.icon}</span>
@@ -253,24 +325,59 @@ export default function Layout({ children }: { children: ReactNode }) {
           })}
         </nav>
 
-        {/* BAGIAN BAWAH: TOMBOL LOGIN / LOGOUT */}
+        {/* KOTAK NOTIFIKASI SIDEBAR (TAMPIL DI SEMUA HALAMAN) */}
+        <div className="px-3 py-2.5 border-t border-slate-600/50 bg-[#243342]">
+          <div className="flex items-center justify-between px-2.5 py-2 rounded-xl bg-[#1a252f]/80 border border-slate-600/50">
+            <div className="min-w-0 pr-2">
+              <p className="text-xs font-semibold text-slate-100 leading-snug">
+                Notifikasi Aktivitas Pegawai
+              </p>
+              <p className="text-[10px] text-slate-400 truncate mt-0.5">
+                {isAdmin ? 'Persetujuan & riwayat akun' : 'Status & riwayat akun'}
+              </p>
+            </div>
+            <div className="shrink-0">
+              {isAdmin ? (
+                <PasswordResetBell />
+              ) : (
+                <GuestActivityBell guestEmail={guestEmail} />
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* BAGIAN BAWAH: TOMBOL UBAH PASSWORD & LOGIN / LOGOUT */}
         <div className="p-3 border-t border-slate-600/50 flex flex-col gap-2">
           {isAdmin ? (
-            <button onClick={handleLogoutAdmin} className="flex items-center gap-3 w-full px-4 py-2.5 text-red-300 hover:bg-red-500/20 hover:text-red-200 rounded transition-colors cursor-pointer">
+            <button
+              onClick={handleLogoutAdmin}
+              className="flex items-center gap-3 w-full px-4 py-2.5 text-red-300 hover:bg-red-500/20 hover:text-red-200 rounded transition-colors cursor-pointer"
+            >
               <span>🚪</span>
               <span className="text-sm font-semibold">Keluar Admin</span>
             </button>
           ) : (
             <>
-              <button 
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  setIsChangePasswordOpen(true);
+                }}
+                className="flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold rounded transition-colors shadow-md cursor-pointer"
+              >
+                <span>🔒</span>
+                <span>Ubah Password</span>
+              </button>
+              <button
                 onClick={() => setIsLoginModalOpen(true)}
                 className="flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold rounded transition-colors shadow-md cursor-pointer"
               >
                 <span>🔑</span>
                 <span>Login Admin</span>
               </button>
-              <button 
-                onClick={handleLogoutPegawai} 
+              <button
+                onClick={handleLogoutPegawai}
                 className="flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-slate-700 hover:bg-slate-600 text-white text-sm font-bold rounded transition-colors shadow-md cursor-pointer"
               >
                 <span>🚪</span>
@@ -282,22 +389,46 @@ export default function Layout({ children }: { children: ReactNode }) {
       </aside>
 
       <main className="flex-1 flex flex-col min-w-0 h-screen">
-        
         {/* TOP BAR */}
         <header className="h-14 bg-[#2c3e50] border-b border-slate-700 flex items-center justify-between px-4 md:px-6 shadow-md shrink-0 relative overflow-hidden">
           <div className="absolute bottom-0 left-0 w-full h-[2px] bg-gradient-to-r from-blue-500 via-emerald-400 to-blue-500 opacity-80"></div>
           <div className="flex items-center gap-3 relative z-10">
-            <button onClick={() => setIsMobileMenuOpen(true)} className="md:hidden text-slate-300 hover:text-white focus:outline-none cursor-pointer">
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+            <button
+              onClick={() => setIsMobileMenuOpen(true)}
+              className="md:hidden text-slate-300 hover:text-white focus:outline-none cursor-pointer"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+              </svg>
             </button>
-            <h2 className="text-sm md:text-base font-semibold text-slate-100 tracking-wide truncate">MONICA IMUT - Monitoring Capaian Sertifikasi Mutu Terpadu</h2>
+            <h2 className="text-sm md:text-base font-semibold text-slate-100 tracking-wide truncate">
+              MONICA IMUT - Monitoring Capaian Sertifikasi Mutu Terpadu
+            </h2>
           </div>
           <div className="flex items-center gap-3 md:gap-5 relative z-10">
             <div className="text-right hidden md:block border-r border-slate-600 pr-4">
-              <p className="text-sm font-mono font-bold text-white tracking-widest">{currentTime || '...'}</p>
+              <p className="text-sm font-mono font-bold text-white tracking-widest">
+                {currentTime || '...'}
+              </p>
               <p className="text-[10px] text-slate-400">{currentDate}</p>
             </div>
-            <div className={`w-7 h-7 md:w-9 md:h-9 ${isAdmin ? 'bg-blue-600 ring-blue-400/50' : 'bg-slate-600 ring-slate-400/50'} text-white rounded-full flex items-center justify-center font-bold text-xs md:text-sm shadow-md ring-2`}>
+            <div
+              className={`w-7 h-7 md:w-9 md:h-9 ${
+                isAdmin ? 'bg-blue-600 ring-blue-400/50' : 'bg-slate-600 ring-slate-400/50'
+              } text-white rounded-full flex items-center justify-center font-bold text-xs md:text-sm shadow-md ring-2`}
+            >
               {isAdmin ? 'A' : 'G'}
             </div>
           </div>
@@ -310,25 +441,47 @@ export default function Layout({ children }: { children: ReactNode }) {
           </div>
           <div className="flex-1 overflow-hidden relative">
             <div className="animate-marquee">
-              Selamat Datang di MONICA IMUT (Monitoring Capaian Sertifikasi Mutu Terpadu) BPPMHKP Denpasar. Harap unggah laporan maksimal 3 hari setelah perjalanan dinas selesai. Tetap jaga integritas dan profesionalisme kerja!
+              Selamat Datang di MONICA IMUT (Monitoring Capaian Sertifikasi Mutu Terpadu) BPPMHKP
+              Denpasar. Harap unggah laporan maksimal 3 hari setelah perjalanan dinas selesai.
+              Tetap jaga integritas dan profesionalisme kerja!
             </div>
           </div>
         </div>
 
-        <div className="p-4 md:p-6 overflow-y-auto overflow-x-hidden flex-1">
-          {children}
-        </div>
+        <div className="p-4 md:p-6 overflow-y-auto overflow-x-hidden flex-1">{children}</div>
       </main>
+
+      {/* --- POPUP MODAL UBAH PASSWORD --- */}
+      <ChangePasswordModal
+        open={isChangePasswordOpen}
+        onClose={() => setIsChangePasswordOpen(false)}
+        defaultEmail={guestEmail}
+      />
 
       {/* --- POPUP SELAMAT DATANG ADMIN --- */}
       {showWelcome && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center pointer-events-none bg-black/20 backdrop-blur-[1px] animate-in fade-in duration-300">
           <div className="bg-white px-8 py-6 rounded-2xl shadow-2xl border border-emerald-200 flex flex-col items-center animate-in zoom-in-95 slide-in-from-bottom-4 duration-300">
             <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mb-4">
-              <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="32"
+                height="32"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+              </svg>
             </div>
             <h2 className="text-2xl font-bold text-slate-800 mb-1">Selamat Datang, Admin!</h2>
-            <p className="text-slate-500 text-sm text-center max-w-xs">Login berhasil. Anda sekarang memiliki akses penuh ke sistem.</p>
+            <p className="text-slate-500 text-sm text-center max-w-xs">
+              Login berhasil. Anda sekarang memiliki akses penuh ke sistem.
+            </p>
           </div>
         </div>
       )}
@@ -337,14 +490,30 @@ export default function Layout({ children }: { children: ReactNode }) {
       {showInstallBtn && (
         <div className="fixed bottom-4 right-4 z-50 bg-white p-3 rounded-xl shadow-2xl border border-slate-200 flex items-center gap-3 animate-bounce-slow">
           <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center shrink-0 overflow-hidden p-1 border border-slate-200">
-            <img src="/logo-monica.png" alt="Logo MONICA IMUT" className="w-full h-full object-contain scale-110 rounded-full" />
+            <img
+              src="/logo-monica.png"
+              alt="Logo MONICA IMUT"
+              className="w-full h-full object-contain scale-110 rounded-full"
+            />
           </div>
           <div>
             <p className="text-xs font-bold text-slate-800">Install Aplikasi</p>
-            <p className="text-[10px] text-slate-500 mb-1.5">Akses MONICA IMUT lebih cepat dari layar utama.</p>
+            <p className="text-[10px] text-slate-500 mb-1.5">
+              Akses MONICA IMUT lebih cepat dari layar utama.
+            </p>
             <div className="flex gap-2">
-              <button onClick={handleInstallClick} className="bg-blue-600 text-white text-[10px] font-semibold px-2.5 py-1 rounded hover:bg-blue-700 transition-colors cursor-pointer">Install</button>
-              <button onClick={handleDismissInstall} className="bg-slate-100 text-slate-600 text-[10px] font-semibold px-2.5 py-1 rounded hover:bg-slate-200 transition-colors cursor-pointer">Nanti</button>
+              <button
+                onClick={handleInstallClick}
+                className="bg-blue-600 text-white text-[10px] font-semibold px-2.5 py-1 rounded hover:bg-blue-700 transition-colors cursor-pointer"
+              >
+                Install
+              </button>
+              <button
+                onClick={handleDismissInstall}
+                className="bg-slate-100 text-slate-600 text-[10px] font-semibold px-2.5 py-1 rounded hover:bg-slate-200 transition-colors cursor-pointer"
+              >
+                Nanti
+              </button>
             </div>
           </div>
         </div>
@@ -355,14 +524,29 @@ export default function Layout({ children }: { children: ReactNode }) {
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden animate-in zoom-in-95">
             <div className="h-2 w-full bg-blue-600"></div>
-            
+
             <form onSubmit={handlePinSubmit} className="p-8 text-center">
               <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="32"
+                  height="32"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
               </div>
-              
+
               <h3 className="text-xl font-bold text-slate-800 mb-1">Admin Access</h3>
-              <p className="text-slate-500 text-xs mb-6">Masukkan PIN rahasia untuk membuka menu admin.</p>
+              <p className="text-slate-500 text-xs mb-6">
+                Masukkan PIN rahasia untuk membuka menu admin.
+              </p>
 
               {loginError && (
                 <div className="bg-red-50 text-red-600 p-2 rounded-lg text-xs mb-4 border border-red-100">
@@ -370,27 +554,31 @@ export default function Layout({ children }: { children: ReactNode }) {
                 </div>
               )}
 
-              <input 
-                type="password" 
+              <input
+                type="password"
                 value={pin}
                 onChange={(e) => setPin(e.target.value)}
                 className="w-full text-center text-3xl tracking-[0.5em] font-mono border-2 border-slate-300 rounded-xl px-4 py-3 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 outline-none mb-6"
                 placeholder="••••••"
                 maxLength={6}
                 autoFocus
-                required 
+                required
               />
 
               <div className="flex gap-3">
-                <button 
+                <button
                   type="button"
-                  onClick={() => { setIsLoginModalOpen(false); setPin(''); setLoginError(''); }} 
+                  onClick={() => {
+                    setIsLoginModalOpen(false);
+                    setPin('');
+                    setLoginError('');
+                  }}
                   className="flex-1 px-4 py-3 text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all cursor-pointer"
                 >
                   Batal
                 </button>
-                <button 
-                  type="submit" 
+                <button
+                  type="submit"
                   disabled={isLoggingIn}
                   className="flex-1 px-4 py-3 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-all shadow-lg shadow-blue-200 disabled:opacity-70 cursor-pointer"
                 >

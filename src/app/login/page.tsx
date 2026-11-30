@@ -20,7 +20,7 @@ export default function LoginPage() {
 
   // Fungsi untuk menghasilkan teks acak dan menggambarnya ke Canvas
   const generateCanvasCaptcha = () => {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // Karakter yang jelas (tanpa huruf/angka yang mirip seperti 0/O, 1/I)
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let result = '';
     for (let i = 0; i < 4; i++) {
       result += chars.charAt(Math.floor(Math.random() * chars.length));
@@ -33,14 +33,11 @@ export default function LoginPage() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Bersihkan canvas
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Latar belakang gradasi/warna lembut
     ctx.fillStyle = '#f1f5f9';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Tambahkan garis-garis noise (gangguan) agar sulit dibaca bot OCR
     for (let i = 0; i < 6; i++) {
       ctx.strokeStyle = `rgba(${Math.random() * 150}, ${Math.random() * 150}, ${Math.random() * 150}, 0.5)`;
       ctx.lineWidth = Math.random() * 2 + 1;
@@ -50,7 +47,6 @@ export default function LoginPage() {
       ctx.stroke();
     }
 
-    // Tambahkan titik-titik noise
     for (let i = 0; i < 30; i++) {
       ctx.fillStyle = `rgba(${Math.random() * 200}, ${Math.random() * 200}, ${Math.random() * 200}, 0.7)`;
       ctx.beginPath();
@@ -58,16 +54,15 @@ export default function LoginPage() {
       ctx.fill();
     }
 
-    // Gambar teks karakter satu per satu dengan sedikit kemiringan (rotation)
     ctx.font = 'bold 28px monospace';
     for (let i = 0; i < result.length; i++) {
       ctx.save();
       const x = 25 + i * 30;
       const y = 32 + (Math.random() * 8 - 4);
-      
+
       ctx.translate(x, y);
-      ctx.rotate((Math.random() - 0.5) * 0.4); // Miringkan sedikit
-      
+      ctx.rotate((Math.random() - 0.5) * 0.4);
+
       ctx.fillStyle = '#1e293b';
       ctx.fillText(result[i], 0, 0);
       ctx.restore();
@@ -83,15 +78,13 @@ export default function LoginPage() {
     setLoading(true);
     setError('');
 
-    // 1. VALIDASI CAPTCHA
     if (captchaInput.trim().toUpperCase() !== captchaCode.toUpperCase()) {
       setError('Kode Verifikasi CAPTCHA salah! Silakan coba lagi.');
-      generateCanvasCaptcha(); // Buat captcha baru
+      generateCanvasCaptcha();
       setLoading(false);
       return;
     }
 
-    // Menggunakan AbortController untuk mencegah loading menggantung (timeout 10 detik)
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10000);
 
@@ -108,11 +101,11 @@ export default function LoginPage() {
       const data = await res.json();
 
       if (res.ok && data.status === "success") {
-        router.push('/upload'); 
+        router.push('/upload');
         router.refresh();
       } else {
         setError(data.message || 'Email atau password salah.');
-        generateCanvasCaptcha(); // Reset captcha jika login gagal dari server
+        generateCanvasCaptcha();
         setLoading(false);
       }
     } catch (err: any) {
@@ -129,7 +122,7 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row">
-      
+
       {/* BAGIAN KIRI: Branding Monica Imut */}
       <div className="hidden md:flex md:w-1/2 bg-[#1a2332] text-white p-12 flex-col justify-center items-center relative overflow-hidden">
         <div className="absolute -top-20 -left-20 w-96 h-96 bg-blue-600 rounded-full mix-blend-multiply filter blur-3xl opacity-20"></div>
@@ -137,15 +130,15 @@ export default function LoginPage() {
 
         <div className="relative z-10 flex flex-col items-center text-center w-full max-w-md">
           <div className="mb-8 w-52 h-52 rounded-full bg-white flex items-center justify-center overflow-hidden shadow-2xl border-4 border-slate-700">
-            <Image 
-              src="/logo-monica.png" 
-              alt="Logo Monica Imut" 
-              width={200} 
-              height={200} 
-              className="object-cover w-full h-full rounded-full" 
+            <Image
+              src="/logo-monica.png"
+              alt="Logo Monica Imut"
+              width={200}
+              height={200}
+              className="object-cover w-full h-full rounded-full"
             />
           </div>
-          
+
           <h1 className="text-3xl font-extrabold tracking-widest mb-3 uppercase">
             MONICA IMUT
           </h1>
@@ -158,7 +151,7 @@ export default function LoginPage() {
       {/* BAGIAN KANAN: Form Login */}
       <div className="flex-1 flex items-center justify-center bg-slate-50 p-4 md:p-8">
         <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md border border-slate-200">
-          
+
           <div className="text-center mb-8">
             <h1 className="text-2xl font-bold text-slate-800">Selamat Datang</h1>
             <p className="text-sm text-slate-500 mt-2">Silakan masuk menggunakan akun dinas Anda.</p>
@@ -169,29 +162,29 @@ export default function LoginPage() {
           <form onSubmit={handleLogin} autoComplete="off" className="space-y-5">
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1">Email</label>
-              <input 
-                type="email" 
+              <input
+                type="email"
                 name="login-email"
                 autoComplete="off"
-                value={email} 
-                onChange={(e) => setEmail(e.target.value)} 
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-blue-50/50 placeholder:text-slate-400 placeholder:opacity-70 placeholder:italic" 
-                placeholder="Gunakan email anda (contoh@bppmhkp.go.id)" 
-                required 
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-blue-50/50 placeholder:text-slate-400 placeholder:opacity-70 placeholder:italic"
+                placeholder="Gunakan email anda (contoh@bppmhkp.go.id)"
+                required
               />
             </div>
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1">Password</label>
               <div className="relative">
-                <input 
+                <input
                   type={showPassword ? "text" : "password"}
                   name="login-password"
                   autoComplete="new-password"
-                  value={password} 
-                  onChange={(e) => setPassword(e.target.value)} 
-                  className="w-full px-4 py-3 pr-12 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-blue-50/50 placeholder:text-slate-400 placeholder:opacity-70 placeholder:italic" 
-                  placeholder="••••••••" 
-                  required 
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-4 py-3 pr-12 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none transition-all bg-blue-50/50 placeholder:text-slate-400 placeholder:opacity-70 placeholder:italic"
+                  placeholder="••••••••"
+                  required
                 />
                 <button
                   type="button"
@@ -218,18 +211,17 @@ export default function LoginPage() {
               <label className="block text-xs font-bold text-slate-700 uppercase">
                 Verifikasi Keamanan (CAPTCHA)
               </label>
-              
+
               <div className="flex items-center gap-3">
-                {/* Elemen HTML5 Canvas untuk Gambar Captcha Ber-noise */}
-                <canvas 
-                  ref={canvasRef} 
-                  width={140} 
-                  height={45} 
+                <canvas
+                  ref={canvasRef}
+                  width={140}
+                  height={45}
                   className="rounded-lg border border-slate-300 shadow-inner bg-white cursor-pointer"
                   onClick={generateCanvasCaptcha}
                   title="Klik untuk memuat ulang gambar"
                 />
-                
+
                 <button
                   type="button"
                   onClick={generateCanvasCaptcha}
@@ -251,20 +243,16 @@ export default function LoginPage() {
                 required
               />
             </div>
-            {/* --------------------------- */}
 
-            <button 
-              type="submit" 
-              disabled={loading} 
+            <button
+              type="submit"
+              disabled={loading}
               className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all shadow-lg shadow-blue-200 disabled:opacity-50"
             >
               {loading ? 'Memverifikasi...' : 'Masuk ke Sistem'}
             </button>
           </form>
-          
-          <p className="text-center text-sm text-slate-500 mt-6">
-            Belum punya akun? <Link href="/register" className="text-blue-600 font-bold hover:underline">Daftar di sini</Link>
-          </p>
+
         </div>
       </div>
 
