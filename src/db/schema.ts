@@ -106,3 +106,23 @@ export const dataPenelitianPegawai = pgTable("data_penelitian_pegawai", {
   emailDummy: varchar("email_dummy", { length: 255 }).notNull().unique(),
   passwordMentah: varchar("password_mentah", { length: 255 }).notNull(),
 });
+
+// ==========================================
+// TABEL LAPORAN KINERJA
+// ==========================================
+export const laporanKinerja = pgTable("laporan_kinerja", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  kategori: varchar("kategori", { length: 50 }).notNull(), // 'Primer' | 'Pasca' | 'MM' | 'Dukman'
+  namaLaporan: varchar("nama_laporan", { length: 255 }).notNull(),
+  namaFile: varchar("nama_file", { length: 255 }).notNull(),
+  ukuranFile: varchar("ukuran_file", { length: 50 }).notNull(),
+  fileUrl: text("file_url").notNull(),
+  storagePath: text("storage_path").notNull(),
+  tahun: varchar("tahun", { length: 20 }).notNull(),
+  bulan: varchar("bulan", { length: 30 }).notNull(),
+  triwulan: varchar("triwulan", { length: 50 }).notNull(),
+  semester: varchar("semester", { length: 50 }).notNull(),
+  periodeLabel: varchar("periode_label", { length: 100 }).notNull(),
+  waktuUpload: varchar("waktu_upload", { length: 30 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});

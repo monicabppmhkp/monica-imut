@@ -137,7 +137,9 @@ export default function Layout({ children }: { children: ReactNode }) {
     if (
       (pathname === '/arsip' ||
         pathname === '/monitoring-dashboard' ||
-        pathname === '/admin/admin-monitoring-dashboard') &&
+        pathname === '/admin/admin-monitoring-dashboard' ||
+        pathname === '/laporan-kinerja' ||
+        pathname === '/admin/laporan-kinerja') &&
       deferredPrompt
     ) {
       setShowInstallBtn(true);
@@ -227,6 +229,11 @@ export default function Layout({ children }: { children: ReactNode }) {
           path: '/admin/admin-monitoring-dashboard',
           icon: '📈',
         },
+        {
+          name: 'Laporan Kinerja',
+          path: '/admin/laporan-kinerja',
+          icon: '📋',
+        },
         { name: 'Upload Laporan', path: '/admin/upload', icon: '📤' },
         { name: 'Arsip Laporan', path: '/admin/arsip', icon: '📁' },
         { name: 'Monitoring Sertifikasi', path: '/admin/monitoring', icon: '📊' },
@@ -235,6 +242,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       ]
     : [
         { name: 'Dashboard Monitoring', path: '/monitoring-dashboard', icon: '📈' },
+        { name: 'Laporan Kinerja', path: '/laporan-kinerja', icon: '📋' },
         { name: 'Upload Laporan', path: '/upload', icon: '📤' },
         { name: 'Arsip Laporan', path: '/arsip', icon: '📁' },
         { name: 'Monitoring Sertifikasi', path: '/guest-monitoring', icon: '📊' },
