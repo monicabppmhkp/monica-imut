@@ -18,18 +18,18 @@ export const reports = pgTable("reports", {
   fileKey: text("file_key").notNull(),
   uploadedBy: varchar("uploaded_by", { length: 255 }).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
-  
+
   // --- KOLOM SESUAI REVISI PEMBIMBING ---
   jenisKegiatan: varchar("jenis_kegiatan", { length: 255 }),
   noSurat: varchar("no_surat", { length: 100 }),
   petugasPelaksana: text("petugas_pelaksana"),
   namaPerusahaan: varchar("nama_perusahaan", { length: 255 }),
   alamatPerusahaan: text("alamat_perusahaan"),
-  
+
   // --- KOLOM BARU UNTUK FOTO ---
   fotoKegiatan: text("foto_kegiatan"),
   fotoLokasi: text("foto_lokasi"),
-  
+
   // Kolom lama untuk deadline & reward
   tanggal: varchar("tanggal", { length: 50 }),
   deadline: timestamp("deadline"),
@@ -51,7 +51,7 @@ export const reports = pgTable("reports", {
   // ==========================================
   berkasKegiatan: text("berkas_kegiatan"),
   berkasPerbaikan: text("berkas_perbaikan"),
-  statusMonitoring: varchar("status_monitoring", { length: 50 }).default('Berkas belum upload'),
+  statusMonitoring: varchar("status_monitoring", { length: 50 }).default("Berkas belum upload"),
 
   // ==========================================
   // TAMBAHAN BARU: SURAT TUGAS & PEMERIKSAAN TINDAKAN PERBAIKAN
@@ -112,7 +112,7 @@ export const dataPenelitianPegawai = pgTable("data_penelitian_pegawai", {
 // ==========================================
 export const laporanKinerja = pgTable("laporan_kinerja", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-  kategori: varchar("kategori", { length: 50 }).notNull(), // 'Primer' | 'Pasca' | 'MM' | 'Dukman'
+  kategori: varchar("kategori", { length: 255 }).notNull(),
   namaLaporan: varchar("nama_laporan", { length: 255 }).notNull(),
   namaFile: varchar("nama_file", { length: 255 }).notNull(),
   ukuranFile: varchar("ukuran_file", { length: 50 }).notNull(),

@@ -2,8 +2,6 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 
-const ALLOWED_KATEGORI = new Set(["Primer", "Pasca", "MM", "Dukman"]);
-
 function getSupabaseAdmin() {
   let supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
   let serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
@@ -25,6 +23,14 @@ function getSupabaseAdmin() {
   return createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+}
+
+function sanitizeSegment(value: string, fallback: string): string {
+  const cleaned = value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return cleaned || fallback;
 }
 
 export async function GET() {
@@ -58,6 +64,7 @@ export async function POST(request: Request) {
     const kategori = ((formData.get("kategori") as string) || "").trim();
     const namaLaporan =
       ((formData.get("nama_laporan") as string) || "").trim() ||
+      kategori ||
       "Laporan Kinerja BPPMHKP DENPASAR";
     const ukuranFile = ((formData.get("ukuran_file") as string) || "").trim();
     const tahun = ((formData.get("tahun") as string) || "2026").trim();
@@ -69,14 +76,7 @@ export async function POST(request: Request) {
 
     if (!kategori || !file || file.size === 0) {
       return NextResponse.json(
-        { status: "error", message: "Kategori dan file dokumen wajib diisi." },
-        { status: 400 }
-      );
-    }
-
-    if (!ALLOWED_KATEGORI.has(kategori)) {
-      return NextResponse.json(
-        { status: "error", message: "Kategori laporan tidak valid." },
+        { status: "error", message: "Jenis laporan dan file dokumen wajib diisi." },
         { status: 400 }
       );
     }
@@ -91,8 +91,9 @@ export async function POST(request: Request) {
       );
     }
 
+    const safeKategoriFolder = sanitizeSegment(kategori, "umum");
     const safeFileName = file.name.replace(/\s+/g, "-").replace(/[^a-zA-Z0-9._-]/g, "_");
-    const storagePath = `laporan-kinerja/${kategori.toLowerCase()}/${tahun}/${Date.now()}-${safeFileName}`;
+    const storagePath = `laporan-kinerja/${safeKategoriFolder}/${tahun}/${Date.now()}-${safeFileName}`;
 
     await bucket.put(storagePath, file.slice(), {
       httpMetadata: { contentType: file.type || "application/octet-stream" },
