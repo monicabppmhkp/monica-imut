@@ -25,6 +25,16 @@ function getSupabaseAdmin() {
   });
 }
 
+function buildErrorPayload(err: any, fallbackMessage: string) {
+  return {
+    status: 'error',
+    message: err?.message || fallbackMessage,
+    name: err?.name || null,
+    cause: err?.cause?.message || (typeof err?.cause === 'string' ? err.cause : null),
+    stackTop: typeof err?.stack === 'string' ? err.stack.split('\n').slice(0, 3) : null,
+  };
+}
+
 export async function GET() {
   try {
     const supabase = getSupabaseAdmin();
@@ -43,7 +53,7 @@ export async function GET() {
     return NextResponse.json({ status: 'success', data: data || [] });
   } catch (err: any) {
     return NextResponse.json(
-      { status: 'error', message: err?.message || 'Gagal memuat konfigurasi laporan.' },
+      buildErrorPayload(err, 'Gagal memuat konfigurasi laporan.'),
       { status: 500 }
     );
   }
@@ -98,7 +108,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: 'success', data });
   } catch (err: any) {
     return NextResponse.json(
-      { status: 'error', message: err?.message || 'Gagal menyimpan konfigurasi kegiatan.' },
+      buildErrorPayload(err, 'Gagal menyimpan konfigurasi kegiatan.'),
       { status: 500 }
     );
   }
@@ -132,7 +142,7 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ status: 'success', message: 'Konfigurasi dihapus.' });
   } catch (err: any) {
     return NextResponse.json(
-      { status: 'error', message: err?.message || 'Gagal menghapus konfigurasi kegiatan.' },
+      buildErrorPayload(err, 'Gagal menghapus konfigurasi kegiatan.'),
       { status: 500 }
     );
   }
