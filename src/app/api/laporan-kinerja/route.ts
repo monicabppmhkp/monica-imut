@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 
-function getSupabaseAdmin() {
+function resolveSupabaseConfig() {
   let supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
   let serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 
@@ -14,6 +14,12 @@ function getSupabaseAdmin() {
     // Fallback ke process.env jika di luar context Cloudflare
   }
 
+  return { supabaseUrl, serviceRoleKey };
+}
+
+function getSupabaseAdmin() {
+  const { supabaseUrl, serviceRoleKey } = resolveSupabaseConfig();
+
   if (!supabaseUrl || !serviceRoleKey) {
     throw new Error(
       "NEXT_PUBLIC_SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum terkonfigurasi."
@@ -23,6 +29,26 @@ function getSupabaseAdmin() {
   return createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+}
+
+function getSupabaseHostSafe() {
+  const { supabaseUrl } = resolveSupabaseConfig();
+  try {
+    return supabaseUrl ? new URL(supabaseUrl).host : null;
+  } catch {
+    return supabaseUrl || null;
+  }
+}
+
+function buildErrorPayload(error: any, fallbackMessage: string) {
+  return {
+    status: "error",
+    message: error?.message || fallbackMessage,
+    name: error?.name || null,
+    cause: error?.cause?.message || (typeof error?.cause === "string" ? error.cause : null),
+    supabaseHost: getSupabaseHostSafe(),
+    stackTop: typeof error?.stack === "string" ? error.stack.split("\n").slice(0, 3) : null,
+  };
 }
 
 function sanitizeSegment(value: string, fallback: string): string {
@@ -50,7 +76,7 @@ export async function GET() {
   } catch (error: any) {
     console.error("Error GET laporan-kinerja:", error);
     return NextResponse.json(
-      { status: "error", message: error?.message || "Gagal memuat data laporan kinerja." },
+      buildErrorPayload(error, "Gagal memuat data laporan kinerja."),
       { status: 500 }
     );
   }
@@ -134,7 +160,7 @@ export async function POST(request: Request) {
   } catch (error: any) {
     console.error("Error POST laporan-kinerja:", error);
     return NextResponse.json(
-      { status: "error", message: error?.message || "Gagal mengunggah laporan kinerja." },
+      buildErrorPayload(error, "Gagal mengunggah laporan kinerja."),
       { status: 500 }
     );
   }
@@ -184,7 +210,7 @@ export async function DELETE(request: Request) {
   } catch (error: any) {
     console.error("Error DELETE laporan-kinerja:", error);
     return NextResponse.json(
-      { status: "error", message: error?.message || "Gagal menghapus laporan kinerja." },
+      buildErrorPayload(error, "Gagal menghapus laporan kinerja."),
       { status: 500 }
     );
   }
