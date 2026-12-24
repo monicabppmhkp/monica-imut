@@ -248,7 +248,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         { name: 'Monitoring Sertifikasi', path: '/guest-monitoring', icon: '📊' },
         {
           name: 'Google Drive',
-          path: 'https://drive.google.com/drive/u/1/folders/18AeC2O2DGvx1zAoiZmHoExFiQsMXoHdv',
+          path: 'https://drive.google.com/drive/folders/1kC-oJ59PDvjxGDhAQukAoW5JbVMBSmeg',
           icon: '☁️',
         },
       ];
